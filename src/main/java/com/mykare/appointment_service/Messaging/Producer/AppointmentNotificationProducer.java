@@ -8,9 +8,11 @@ import org.apache.kafka.common.header.Headers;
 import org.apache.kafka.common.header.internals.RecordHeader;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CompletableFuture;
 
 @Slf4j
 @Component
@@ -29,7 +31,7 @@ public class AppointmentNotificationProducer {
     @Value("${app.kafka.topics.appointment-notifications}")
     private String notificationTopic;
 
-    public void send(AppointmentNotificationEvent event) {
+    public CompletableFuture<SendResult<String, AppointmentNotificationEvent>> send(AppointmentNotificationEvent event) {
 
         String messageKey = event.appointmentId().toString();
 
@@ -66,8 +68,8 @@ public class AppointmentNotificationProducer {
                 event.transactionId()
         );
 
-        kafkaTemplate.send(record)
-                .whenComplete((result, exception) -> {
+        CompletableFuture<SendResult<String, AppointmentNotificationEvent>> future = kafkaTemplate.send(record);
+        future.whenComplete((result, exception) -> {
 
                     if (exception != null) {
                         log.error(
@@ -94,5 +96,6 @@ public class AppointmentNotificationProducer {
                             event.transactionId()
                     );
                 });
+        return future;
     }
 }
