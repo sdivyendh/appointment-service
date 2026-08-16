@@ -16,6 +16,8 @@ Backend service for a healthcare appointment booking platform built with Spring 
 - Appointment cancellation
 - Appointment history tracking
 - Kafka-based notification processing
+- Durable appointment-booking saga with retry and compensation
+- Per-user/IP token-bucket API rate limiting
 - Python notification worker
 - Notification status tracking
 - PostgreSQL persistence
@@ -215,6 +217,14 @@ Kafka topic:
 ```text
 appointment-notifications
 ```
+
+The booking transaction also writes an `appointment_booking_sagas` row containing the stable event ID and payload. A scheduler claims due rows and publishes them with exponential backoff. Processing rows abandoned by a crashed instance are recovered. If delivery still fails after `SAGA_MAX_ATTEMPTS`, the compensating transaction cancels the appointment, releases its slot, marks notification delivery failed, and records `SAGA_COMPENSATED` history.
+
+## Rate Limiting
+
+Requests under `/api/**` are limited with an in-memory token bucket keyed by authenticated user, or by remote IP for public endpoints. Internal worker APIs are excluded. Responses include `X-RateLimit-Limit` and `X-RateLimit-Remaining`; rejected requests return HTTP `429` with `Retry-After`.
+
+The defaults are 60 requests per minute. Configure them with `RATE_LIMIT_ENABLED`, `RATE_LIMIT_CAPACITY`, `RATE_LIMIT_REFILL_TOKENS`, and `RATE_LIMIT_REFILL_PERIOD`. For multiple application replicas, replace the in-memory bucket store with a shared store such as Redis.
 
 ## Prerequisites
 

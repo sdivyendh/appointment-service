@@ -1,6 +1,7 @@
 package com.mykare.appointment_service.Config;
 
 import com.mykare.appointment_service.Filter.TransactionIdFilter;
+import com.mykare.appointment_service.Filter.RateLimitFilter;
 import com.mykare.appointment_service.Security.JwtAuthenticationEntryPoint;
 import com.mykare.appointment_service.Security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final TransactionIdFilter transactionIdFilter;
+    private final RateLimitFilter rateLimitFilter;
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
     private final UserDetailsService userDetailsService;
     private final PasswordEncoder passwordEncoder;
@@ -71,6 +73,12 @@ public class SecurityConfig {
                 // JWT now has a known order, so transaction filter can go before it.
                 .addFilterBefore(
                         transactionIdFilter,
+                        JwtAuthenticationFilter.class
+                )
+
+                // Resolve JWT identities first, then rate-limit by user (or IP for public APIs).
+                .addFilterAfter(
+                        rateLimitFilter,
                         JwtAuthenticationFilter.class
                 );
 

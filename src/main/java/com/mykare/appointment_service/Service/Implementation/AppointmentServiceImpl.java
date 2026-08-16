@@ -19,7 +19,6 @@ import com.mykare.appointment_service.Exception.AppointmentCancellationException
 import com.mykare.appointment_service.Exception.AppointmentNotFoundException;
 import com.mykare.appointment_service.Exception.SlotNotFoundException;
 import com.mykare.appointment_service.Exception.SlotUnavailableException;
-import com.mykare.appointment_service.Messaging.Event.AppointmentBookedDomainEvent;
 import com.mykare.appointment_service.Messaging.Event.AppointmentNotificationEvent;
 import com.mykare.appointment_service.Repository.AppointmentHistoryRepository;
 import com.mykare.appointment_service.Repository.AppointmentRepository;
@@ -29,7 +28,6 @@ import com.mykare.appointment_service.Service.Interface.AppointmentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,7 +50,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final AppointmentSlotRepository slotRepository;
     private final AppointmentHistoryRepository historyRepository;
     private final UserRepository userRepository;
-    private final ApplicationEventPublisher eventPublisher;
+    private final AppointmentBookingSagaService bookingSagaService;
 
     @Override
     @Transactional
@@ -225,14 +223,10 @@ public class AppointmentServiceImpl implements AppointmentService {
                         OffsetDateTime.now(ZoneOffset.UTC)
                 );
 
-        eventPublisher.publishEvent(
-                new AppointmentBookedDomainEvent(
-                        notificationEvent
-                )
-        );
+        bookingSagaService.start(appointment, notificationEvent);
 
         log.info(
-                "Appointment booked domain event published. eventId={}, appointmentId={}, transactionId={}",
+                "Appointment booking saga started. eventId={}, appointmentId={}, transactionId={}",
                 notificationEvent.eventId(),
                 appointment.getId(),
                 transactionId
